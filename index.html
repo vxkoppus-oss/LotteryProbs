@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>French lottery odds</title>
+<meta name="claude:search" content="An iPhone-style app for French FDJ draw games such as Loto and EuroMillions. It shows exact odds for each result, generates grids that avoid chosen patterns, and checks numbers against imported past draws.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f5fb;--card:#fff;--ink:#151a33;--mute:#666d8a;--line:#e3e6f2;--mark:#e11d48;--soft:#eef0f9;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b0e1a;--card:#151a2e;--ink:#eef0fa;--mute:#9aa1c0;--line:#272e4a;--mark:#fb5f7e;--soft:#20263f;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0b0e1a;--card:#151a2e;--ink:#eef0fa;--mute:#9aa1c0;--line:#272e4a;--mark:#fb5f7e;--soft:#20263f;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:520px;margin:auto;padding:16px}h1{font-size:28px;font-weight:800;letter-spacing:-.02em}h2{font-size:17px;font-weight:700;margin:0 0 12px}
+section{background:var(--card);border-radius:22px;padding:18px;margin:14px 0;overflow-x:auto;box-shadow:0 1px 2px #0000000d,0 8px 24px #1018400f}
+section:first-of-type{background:linear-gradient(135deg,#2b3358,#3d4670);color:#fff}section:first-of-type .m,section:first-of-type .big{color:#fff}
+nav{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}nav button{flex:none;white-space:nowrap}
+button,select,input{font:inherit;color:var(--ink);background:var(--soft);border:0;border-radius:12px;padding:9px 14px}
+button{font-weight:600;cursor:pointer}button:active{transform:scale(.96)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+nav button{border-radius:999px;background:var(--card);box-shadow:0 1px 3px #0000001a}nav button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#gen{background:var(--mark);color:#fff;width:100%;padding:13px;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:12px}.grid button{padding:0;aspect-ratio:1;border-radius:50%}
+.grid button[aria-pressed=true]{background:var(--mark);color:#fff;box-shadow:0 3px 10px #e11d4866}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:9px 4px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}td:first-child,th:first-child{text-align:left}
+label{display:block;margin:9px 0}td label{margin:0}input[type=checkbox]{width:20px;height:20px;vertical-align:-4px;margin-right:6px;accent-color:var(--mark)}
+small,.m{color:var(--mute)}.big{font-size:36px;font-weight:800;letter-spacing:-.03em;line-height:1.2;color:var(--mark)}input[type=number]{width:70px}input[type=file]{max-width:100%}
+</style></head><body><main>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 10px"><h1 style="margin:0">Lottery odds</h1><select id="country" aria-label="Pays / Paese" style="margin-left:auto;font-size:24px;flex:none"><option value="fr">🇫🇷</option><option value="it">🇮🇹</option></select></div><nav id="games"></nav>
+<section><div class="m">Chance of the top prize, one grid</div><div class="big" id="jack"></div><div id="wait" class="m"></div><p id="min" style="white-space:pre-line"></p><div aria-live="off" style="background:#ffffff1a;border-radius:14px;padding:12px;min-height:84px"><div id="funt" style="font-weight:600"></div></div></section>
+<section><h2>Rules</h2><p id="rules" style="white-space:pre-line;margin:0"></p></section>
+<section><h2>Odds and incidence</h2><div id="kenoK"></div><table id="odds"></table><small>“Past” is the share of imported draws your grid would have matched.</small></section>
+<section><h2>Add-ons</h2><table><tr><th>Game</th><th>What is known</th></tr><tr><td>Numéro7 (Loto add-on)</td><td>Up to 500,000 €; minimum not confirmed</td></tr><tr><td>Étoile+ (EuroMillions add-on)</td><td>About 1 in 4 to win; minimum not confirmed</td></tr></table></section>
+<section><h2>Your grid</h2><div id="pick"></div><button id="clear">Clear grid</button><p id="check"></p></section>
+<section><h2>Patterns to discard</h2><table><tr><td>Combinations discarded</td><td id="gone"></td></tr><tr><td>Combinations left</td><td id="left"></td></tr></table>
+<label><input type="checkbox" role="switch" id="all"> <b>Select all</b></label><table><thead><tr><th>Pattern</th><th>Past top-prize draws</th></tr></thead><tbody id="filters"></tbody></table>
+<small>Counts are past draws whose main numbers fit the pattern (bonus numbers ignored). They need imported draws and are not shown for Keno or Amigo. Slip shapes use the 7-column grid above.</small>
+<label><input type="checkbox" id="hist"> Grids that matched at least <input type="number" id="k" min="1"> numbers more than <input type="number" id="x" min="0" value="0"> times</label>
+<button id="gen">Generate 5 grids</button><p id="out" aria-live="polite"></p>
+<small>Discarding patterns does not improve your odds: every grid is equally likely. It can lower the chance of sharing a prize.</small></section>
+<section><h2>Past draws</h2><p>Some games load automatically. For other games, import a CSV from fdj.fr.</p><input type="file" id="file" accept=".csv,text/csv" multiple><p id="hinfo"></p><table id="freq"></table></section>
+<small>18+. Gambling involves risks. <span id="help"></span> Not affiliated with any lottery operator. Game formats checked December 2026.</small>
+<footer style="text-align:center;margin:20px 0 8px"><h2>Share the app</h2><div id="qr" role="img" aria-label="QR code" style="display:inline-block;background:#fff;padding:12px;border-radius:16px;line-height:0"></div></footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const G={loto:{n:'Loto',N:49,k:5,d:5,B:10,b:1,bn:'Chance',w:3,r:['5+1','5+0','4+1','4+0','3+1','3+0','2+1','2+0','1+1','0+1']},
+em:{n:'EuroMillions',N:50,k:5,d:5,B:12,b:2,bn:'Stars',w:2,r:['5+2','5+1','5+0','4+2','4+1','3+2','4+0','2+2','3+1','3+0','1+2','2+1','2+0']},
+ed:{n:'EuroDreams',N:40,k:6,d:6,B:5,b:1,bn:'Dream',w:2,r:['6+1','6+0','5','4','3','2']},
+keno:{n:'Keno',N:56,k:10,d:16,w:7},cr:{n:'Crescendo',N:25,k:10,d:10,w:7},am:{n:'Amigo',N:28,k:7,d:12}};
+G.sl={...G.loto,n:'Super Loto',w:0};G.gl={...G.loto,n:'Grand Loto',w:0};
+const M={loto:['2.20 € (Chance number only)','2 million €'],sl:['3 € (Chance number only)','13 million €'],gl:['5 € (Chance number only)','20 million €'],em:['Not fixed, depends on the draw','17 million €'],ed:['2.50 € (2 numbers)','20,000 € a month for 30 years'],cr:['1 € (stake back, with the letter)','100,000 €, shared'],keno:['Not confirmed here','Depends on numbers played and stake'],am:['Not confirmed here','Depends on stake']};
+const r7=v=>(v-1)/7|0,c7=v=>(v-1)%7,same=(a,f)=>a.every(v=>f(v)===f(a[0])),line=a=>same(a,r7)||same(a,c7),
+gcd=(x,y)=>y?gcd(y,x%y):x,inn=(a,s)=>a.every(v=>s.includes(v)),eq=(a,b)=>a.length===b.length&&inn(a,b);
+const F={run:['3+ consecutive numbers',a=>a.some((v,i)=>a[i+2]===v+2)],
+ap:['Fixed step (5, 10, 15…)',a=>a.every((v,i)=>i<2||v-a[i-1]===a[1]-a[0])],
+mul:['Multiples of one number (3 or more)',a=>a.reduce(gcd)>=3],
+dbl:['Doubling (1, 2, 4, 8…)',a=>a.every((v,i)=>!i||v===2*a[i-1])],
+sq:['All squares',a=>inn(a,[1,4,9,16,25,36,49,64,81])],
+pr:['All primes',a=>inn(a,[2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61,67,71,73,79,83,89])],
+fib:['All Fibonacci',a=>inn(a,[1,2,3,5,8,13,21,34,55,89])],
+bd:['Only 1–31 (birthdays, ages)',a=>a.every(v=>v<=31)],
+mo:['Only 1–12 (months)',a=>a.every(v=>v<=12)],
+yr:['Year-like: has 19, or 20 with one up to 26',a=>a.includes(19)||a.includes(20)&&a.some(v=>v<=26&&v!==20)],
+row:['One row or column on the slip',line],
+dia:['One diagonal',a=>same(a,v=>r7(v)-c7(v))||same(a,v=>r7(v)+c7(v))],
+cro:['Cross, L or T shape',a=>!line(a)&&a.some(x=>a.some(y=>a.every(v=>r7(v)===r7(x)||c7(v)===c7(y))))],
+cor:['Includes the four corners',a=>inn([1,7,7*r7(g.N)+1,g.N],a)],
+shf:['Any past draw shifted by ±1 to ±10',(a,x)=>x.shifted(a)],
+mir:['Mirror of any past draw',(a,x)=>x.mirrored(a)],
+hot:['Only the 10 most drawn numbers',(a,x)=>x.n>=20&&a.every(v=>x.hot.has(v))],
+due:['Only the 10 most overdue numbers',(a,x)=>x.n>=20&&a.every(v=>x.cold.has(v))],
+old:['All past combinations (count: drawn more than once)',(a,x)=>x.past(a)],
+end:['3+ with the same last digit',a=>a.some(v=>a.filter(w=>w%10===v%10).length>2)],
+rev:['Reversed pair (12 and 21)',a=>a.some(v=>{const w=+[...String(v)].reverse().join('');return v>9&&w!==v&&a.includes(w)})],
+par:['All odd or all even',a=>same(a,v=>v%2)],
+lh:['All low or all high',a=>same(a,v=>v<=g.N/2)],
+dec:['One group of ten',a=>same(a,v=>(v-1)/10|0)],
+spr:['Well spread (each in its own group of ten)',a=>new Set(a.map(v=>(v-1)/10|0)).size===a.length],
+luck:['Contains both 7 and 13',a=>inn([7,13],a)],
+tv:['TV sequence: 4+ of 4 8 15 16 23 42',a=>a.filter(v=>[4,8,15,16,23,42].includes(v)).length>=4]};
+const when=d=>{const t=String(d.id);let m=t.match(/(\d\d)\/(\d\d)\/(\d{4})/);if(m)return m[3]+m[2]+m[1];m=t.match(/(19|20)\d{6}/);return m?m[0]:''};
+const asc=l=>[...l].sort((x,y)=>x-y),state=()=>({c:Array(g.N+1).fill(0),s:Array(g.N+1).fill(-1),n:0,p:null,seen:new Set,sh:new Set,mi:new Set});
+function feed(t,d){for(const v of d.m){t.c[v]++;t.s[v]=t.n}t.n++;t.p=d.m;const c=asc(d.m);t.seen.add(c.join());for(let o=-10;o<=10;o++)if(o)t.sh.add(c.map(v=>v+o).join());t.mi.add(asc(c.map(v=>g.N+1-v)).join())}
+function ctx(t){const u=Array.from({length:g.N},(_,i)=>i+1);return{p:t.p,n:t.n,past:a=>t.seen.has(a.join()),shifted:a=>t.sh.has(a.join()),mirrored:a=>t.mi.has(a.join()),
+hot:new Set([...u].sort((a,b)=>t.c[b]-t.c[a]).slice(0,10)),cold:new Set([...u].sort((a,b)=>t.s[a]-t.s[b]).slice(0,10))}}
+let CX,done;
+function history(){if(done&&done[0]===H&&done[1]===g.k)return;const t=state(),n={};
+ for(const d of [...H].sort((x,y)=>when(x).localeCompare(when(y)))){const x=ctx(t),a=asc(d.m);for(const k in F)if(F[k][1](a,x))n[k]=(n[k]||0)+1;feed(t,d)}
+ CX=ctx(t);done=[H,g.k];const q={};for(const d of H){const c=asc(d.m).join();q[c]=(q[c]||0)+1}n.old=Object.values(q).filter(v=>v>1).length;
+ for(const k in F)$('c_'+k).textContent=H.length&&g.k===g.d?n[k]||0:'–'}
+const $=id=>document.getElementById(id),C=(n,r)=>{if(r<0||r>n)return 0;let c=1;for(let i=1;i<=r;i++)c=c*(n-r+i)/i;return Math.round(c)};
+const wfl=[];for(let i=10;i>=0;i--)wfl.push(i+'+1',i+'+0');
+Object.assign(G,{se:{n:'SuperEnalotto',N:90,k:6,d:6,w:4,r:['6','5+J','5','4','3','2']},md:{n:'MillionDay',N:55,k:5,d:5,w:14},ej:{n:'EuroJackpot',N:50,k:5,d:5,B:12,b:2,bn:'Euro',w:2,r:G.em.r.slice(0,-1)},
+vc:{n:'VinciCasa',N:40,k:5,d:5,w:7},wl:{n:'Win for Life Classico',N:20,k:10,d:10,B:20,b:1,bn:'Numerone',r:wfl},lo:{n:'Lotto',N:90,k:5,d:5,w:4},tl:{n:'10eLotto',N:90,k:10,d:20},sv:{n:'SiVinceTutto',N:90,k:12,d:6,w:1,r:['6','5','4','3','2']},sw:{n:'Super Win for Life',N:90,k:6,d:8,w:7,r:['6','5','4','3','2']}});
+const IT=['se','md','ej','vc','wl','lo','tl','sv','sw'],PICK={keno:[4,10],lo:[1,5],tl:[1,10]};
+Object.assign(M,{sv:['Not fixed (2 numbers)','Depends on the draw’s prize pool'],sw:['5 €','10,000 € a month for 20 years'],se:['Not fixed (2 numbers)','Jackpot, varies'],md:['Not confirmed here','1,000,000 €'],ej:['Not confirmed here','Jackpot, up to 120 million €'],vc:['Not fixed (2 numbers)','500,000 € (cash and home)'],wl:['Not confirmed here','3,000 € a month for 20 years'],lo:['Depends on bet and stake','Depends on bet and stake'],tl:['Depends on numbers played','Depends on options']});
+let id='loto' ,g,main=[],bon=[],H=[];
+const one=p=>p>0?'1 in '+(1/p<100?(1/p).toFixed(2):Math.round(1/p).toLocaleString('en')):'–';
+const hits=(a,b)=>a.filter(v=>b.includes(v)).length;
+const pm=m=>C(g.d,m)*C(g.N-g.d,g.k-m)/C(g.N,g.k),pb=j=>C(g.b,j)*C(g.B-g.b,g.b-j)/C(g.B,g.b);
+function rows(){
+ if(!g.r)return Array.from({length:g.k+1},(_,i)=>{const m=g.k-i;return[m+' numbers',pm(m),d=>hits(main,d.m)===m]});
+ return g.r.map(s=>{if(s==='5+J')return['5 + Jolly',pm(5)/84,d=>hits(main,d.m)===5&&main.includes(d.b[0])];if(id==='se'&&s==='5')return[s,pm(5)*83/84,d=>hits(main,d.m)===5&&!main.includes(d.b[0])];const[m,j]=s.split('+').map(Number);const p=pm(m)*(j===undefined?1:pb(j));
+ return[s.replace('+',' + '),p,d=>hits(main,d.m)===m&&(j===undefined||hits(bon,d.b)===j)]})}
+function btns(el,N,sel,max){const w=document.createElement('div');w.className='grid';
+ for(let i=1;i<=N;i++){const b=document.createElement('button');b.textContent=i;b.setAttribute('aria-pressed',sel.includes(i));
+ b.onclick=()=>{const p=sel.indexOf(i);if(p>=0)sel.splice(p,1);else if(sel.length<max)sel.push(i);draw()};w.append(b)}el.append(w)}
+const R={loto:'Pick 5 numbers from 1–49 and 1 Chance number from 1–10.\nDraws Monday, Wednesday and Saturday.\nThe Chance number alone wins the smallest prize.',
+sl:'Same grid as Loto, on special event dates.',
+gl:'Same grid as Loto, on special event dates.',
+em:'Pick 5 numbers from 1–50 and 2 Stars from 1–12.\nDraws Tuesday and Friday.\n2 numbers are enough to win.',
+ed:'Pick 6 numbers from 1–40 and 1 Dream number from 1–5.\nDraws Monday and Thursday.\n2 numbers are enough to win.',
+keno:'Pick 4 to 10 numbers from 1–56; 16 are drawn.\nDaily draw.\nPrizes depend on numbers picked, numbers matched and stake.',
+cr:'Pick 10 numbers from 1–25; 10 are drawn, plus one letter.\nSeven draws on Saturday, hourly from 1pm to 7pm.\n6 or more numbers win; the letter doubles that prize, or refunds the stake with 0–5.',
+am:'Pick 7 numbers from 1–28; 12 are drawn (7 blue, then 5 yellow).\nA draw every 5 minutes.\nYou win from 4 matches; blue numbers pay more.'};
+const FUN=`100|de vivre jusqu’à 110 ans|di vivere fino a 110 anni|200000
+|de devenir champion olympique|di diventare campione olimpico|500000
+|de gravir l’Everest|di scalare l’Everest|1000000
+|de décrocher trois étoiles Michelin|di ottenere tre stelle Michelin|1000000
+|de remporter un grand prix littéraire comme le Goncourt|di vincere un grande premio letterario come lo Strega|1500000
+|de devenir milliardaire|di diventare miliardario|2700000
+|de traverser la Manche à la nage|di attraversare la Manica a nuoto|3000000
+|d’avoir votre étoile à Hollywood|di avere una stella a Hollywood|3000000
+|d’entrer à l’Académie française|di diventare senatore a vita in Italia|4000000
+|de remporter un Grammy Award|di vincere un Grammy Award|5000000
+|d’être élu président de la République|di essere eletto presidente della Repubblica|8000000
+|de gagner la Coupe du monde de football|di vincere i Mondiali di calcio|8000000
+|de remporter un Oscar|di vincere un Oscar|10000000
+|de gagner l’Eurovision|di vincere l’Eurovision|10000000
+|d’aller dans l’espace|di andare nello spazio|11000000
+|de recevoir un prix Nobel|di ricevere un premio Nobel|12000000
+|de recevoir la Palme d’or|di ricevere la Palma d’oro|20000000
+|de sortir dans l’espace en scaphandre|di fare una passeggiata spaziale|30000000
+|de courir le 100 mètres en moins de 10 secondes|di correre i 100 metri in meno di 10 secondi|40000000
+|de faire le tour du monde à la voile, en solitaire et sans escale|di fare il giro del mondo a vela, in solitaria e senza scalo|40000000
+|de gagner Roland-Garros|di vincere il Roland Garros|40000000
+|de remporter le Tour de France|di vincere il Tour de France|50000000
+|de gagner Wimbledon|di vincere Wimbledon|50000000
+|de remporter le Ballon d’or comme un nouveau Maradona|di vincere il Pallone d’oro come un nuovo Maradona|100000000
+|de recevoir la médaille Fields|di ricevere la medaglia Fields|150000000
+|de devenir champion du monde de Formule 1|di diventare campione del mondo di Formula 1|150000000
+|de plonger au point le plus profond des océans|di immergerti nel punto più profondo degli oceani|300000000
+|de devenir champion du monde d’échecs|di diventare campione del mondo di scacchi|500000000
+|de trouver une perle dans une huître|di trovare una perla in un’ostrica|12000
+|de vous blesser avec des toilettes|di farti male con il water|10000
+|d’être tué par la foudre|di essere ucciso da un fulmine|174426
+|de devenir une vedette de cinéma|di diventare una star del cinema|1505000
+|d’être recruté par une équipe de la NBA|di essere scelto da una squadra NBA|6864000
+|de vous faire attaquer par un requin|di essere attaccato da uno squalo|11500000
+|de naître avec un onzième doigt ou orteil|di nascere con un undicesimo dito|500
+|de naître un 29 février|di nascere il 29 febbraio|1461
+|d’avoir les yeux de deux couleurs différentes|di avere gli occhi di due colori diversi|200
+|d’avoir les cheveux roux|di avere i capelli rossi|100
+|d’être ambidextre|di essere ambidestro|100`.split('\n').map(l=>{const a=l.split('|');return[+a[3],a[1],a[2]]});
+let fs;try{fs=sessionStorage.getItem('fact');if(fs===null){const last=localStorage.getItem('fact');fs=last===null?Math.random()*FUN.length|0:(+last+11)%FUN.length;sessionStorage.setItem('fact',fs);localStorage.setItem('fact',fs)}fs=+fs}catch(e){fs=Math.random()*FUN.length|0}
+function fun(){if(!g)return;const top=pm(Math.min(g.k,g.d))*(g.B?pb(g.b):1),l=FUN.filter(f=>1/f[0]>top),it=$('country').value==='it',box=$('funt');
+ box.hidden=false;if(!l.length){box.textContent='';box.hidden=true;return}const rare=l.filter(f=>f[0]>=1e4),pool=rare.length?rare:l,f=pool[(fs+Object.keys(G).indexOf(id))%pool.length],n=f[0].toLocaleString(it?'it-IT':'fr-FR');
+ box.textContent=it?`Hai più probabilità ${f[2]} che di vincere il primo premio. (stima: circa 1 su ${n})`:`Vous avez plus de chances ${f[1]} que de décrocher le gros lot. (estimation : environ 1 sur ${n})`;
+ box.parentNode&&(box.parentNode.hidden=box.hidden)}
+function draw(){
+ fun();
+ history();
+ const full=main.length===g.k&&(!g.B||bon.length===g.b),top=pm(Math.min(g.k,g.d))*(g.B?pb(g.b):1);
+ const L=($('country').value==='it'?3:1),en=['fr','es','it','de'];
+ $('rules').textContent=R[id]&&!L?R[id]+'\nCost: '+{sv:'5 €',sw:'2 €',loto:'2.20 € per grid',sl:'3 € per grid',gl:'5 € per grid',em:'2.50 € per grid',ed:'2.50 € per grid',keno:'from 1 €',cr:'1 € per grid, per draw',am:'from 2 € per draw'}[id]+'.':'Pick '+g.k+' numbers from 1–'+g.N+'.'+(g.B?'\nBonus: '+g.b+' from 1–'+g.B+'.':'')+'\nNumbers drawn: '+g.d+'.'+(DAYS[id]?'\nDraw days: '+DAYS[id].map(d=>new Intl.DateTimeFormat(L?en[L-1]:'en',{weekday:'long',timeZone:'UTC'}).format(Date.UTC(2023,0,1+d))).join(', ')+'.':'')+(id==='lo'?' (ruota)':'')+'\nCost: '+{sv:'5 €',sw:'2 €',loto:'2.20 € per grid',sl:'3 € per grid',gl:'5 € per grid',em:'2.50 € per grid',ed:'2.50 € per grid',keno:'from 1 €',cr:'1 € per grid, per draw',am:'from 2 € per draw',se:'1 €',md:'1 €',ej:'2 €',vc:'2 €',wl:'1 € or 2 €',lo:'from 1 €',tl:'from 1 €'}[id]+'.';
+ $('jack').textContent=one(top);$('min').textContent='Smallest prize: '+M[id][0]+'\nTop prize starts at: '+M[id][1];
+ $('wait').textContent=g.w?'One grid per draw: on average once every '+Math.round(1/top/g.w/52).toLocaleString('en')+' years ('+g.w+' draws a week).':'';
+ $('odds').innerHTML='<tr><th>Match</th><th>Odds</th><th>Rate</th><th>Past</th></tr>'+rows().map(([l,p,f])=>`<tr><td>${l}</td><td>${one(p)}</td><td>${(p*100).toPrecision(2)}%</td><td>${full&&H.length?(100*H.filter(f).length/H.length).toPrecision(2)+'%':'–'}</td></tr>`).join('');
+ const P=$('pick');P.innerHTML=`<p class="m">Pick ${g.k} numbers${g.B?', then '+g.b+' '+g.bn:''}.</p>`;btns(P,g.N,main,g.k);
+ if(g.B){P.append(g.bn);btns(P,g.B,bon,g.b)}
+ let t='';if(full){const a=[...main].sort((x,y)=>x-y),bad=Object.values(F).filter(f=>f[1](a,CX)).map(f=>f[0]);
+ t=(bad.length?'Patterns: '+bad.join('; ')+'. ':'No listed pattern. ');
+ if(H.length){const c=rows().map(r=>[r[0],H.filter(r[2]).length]).filter(r=>r[1]);
+ t+='Past results in '+H.length+' draws: '+(c.map(r=>r[0]+' × '+r[1]).join(', ')||'none')+'. Prize rules vary, so not every match paid.'}else t+='Import past draws to see how often it has come up.'}
+ $('check').textContent=t; 
+ $('hinfo').textContent=H.length?H.length+' draws loaded for '+g.n+'.':'No draws loaded for '+g.n+'.';
+ const n=Array.from({length:g.N},(_,i)=>[i+1,H.filter(d=>d.m.includes(i+1)).length]).sort((a,b)=>b[1]-a[1]);
+ $('freq').innerHTML=H.length?'<tr><th>Number</th><th>Seen in</th><th>Expected</th></tr>'+n.map(([v,c])=>`<tr><td>${v}</td><td>${(100*c/H.length).toFixed(1)}%</td><td>${(100*g.d/g.N).toFixed(1)}%</td></tr>`).join(''):'';
+}
+const T={};`Chance of the top prize, one grid|Chance du gros lot, une grille|Probabilidad del premio mayor, un boleto|Probabilità del primo premio, una giocata|Chance auf den Hauptgewinn, ein Tipp
+Lottery odds|Probabilités loterie|Probabilidades de lotería|Probabilità lotterie|Lotto-Chancen
+Rules|Règles|Reglas|Regole|Regeln
+Odds and incidence|Probabilités et fréquences|Probabilidades y frecuencias|Probabilità e frequenze|Chancen und Häufigkeiten
+Match|Bons numéros|Aciertos|Indovinati|Treffer
+Odds|Chances|Probabilidad|Probabilità|Chance
+Rate|Taux|Tasa|Tasso|Quote
+Past|Passé|Pasado|Passato|Bisher
+Add-ons|Options|Opciones|Opzioni|Zusatzspiele
+Your grid|Votre grille|Tu boleto|La tua giocata|Dein Tipp
+Clear grid|Effacer|Borrar|Cancella|Löschen
+Patterns to discard|Motifs à écarter|Patrones a descartar|Schemi da escludere|Muster ausschließen
+Combinations discarded|Combinaisons écartées|Combinaciones descartadas|Combinazioni escluse|Ausgeschlossene Kombinationen
+Combinations left|Combinaisons restantes|Combinaciones restantes|Combinazioni rimaste|Verbleibende Kombinationen
+Select all|Tout sélectionner|Seleccionar todo|Seleziona tutto|Alle auswählen
+Pattern|Motif|Patrón|Schema|Muster
+Past top-prize draws|Tirages passés au gros lot|Sorteos pasados (premio mayor)|Estrazioni passate (primo premio)|Frühere Ziehungen (Hauptgewinn)
+Generate 5 grids|Générer 5 grilles|Generar 5 boletos|Genera 5 giocate|5 Tipps erzeugen
+Past draws|Tirages passés|Sorteos pasados|Estrazioni passate|Frühere Ziehungen
+Number|Numéro|Número|Numero|Zahl
+Seen in|Sorti dans|Salió en|Uscito in|Gezogen in
+Expected|Attendu|Esperado|Atteso|Erwartet
+3+ consecutive numbers|3+ numéros consécutifs|3+ números consecutivos|3+ numeri consecutivi|3+ Zahlen in Folge
+Fixed step (5, 10, 15…)|Pas constant|Paso fijo|Passo fisso|Fester Abstand
+Multiples of one number (3 or more)|Multiples d’un même nombre|Múltiplos de un número|Multipli di un numero|Vielfache einer Zahl
+Doubling (1, 2, 4, 8…)|Doublement|Duplicación|Raddoppio|Verdopplung
+All squares|Que des carrés|Solo cuadrados|Solo quadrati|Nur Quadratzahlen
+All primes|Que des premiers|Solo primos|Solo primi|Nur Primzahlen
+All Fibonacci|Que Fibonacci|Solo Fibonacci|Solo Fibonacci|Nur Fibonacci
+Only 1–31 (birthdays, ages)|Que 1–31 (anniversaires)|Solo 1–31 (cumpleaños)|Solo 1–31 (compleanni)|Nur 1–31 (Geburtstage)
+Only 1–12 (months)|Que 1–12 (mois)|Solo 1–12 (meses)|Solo 1–12 (mesi)|Nur 1–12 (Monate)
+Year-like: has 19, or 20 with one up to 26|Type année (19 ou 20)|Tipo año (19 o 20)|Tipo anno (19 o 20)|Jahreszahl (19 oder 20)
+One row or column on the slip|Une ligne ou colonne|Una fila o columna|Una riga o colonna|Eine Zeile oder Spalte
+One diagonal|Une diagonale|Una diagonal|Una diagonale|Eine Diagonale
+Cross, L or T shape|Croix, L ou T|Cruz, L o T|Croce, L o T|Kreuz, L oder T
+Includes the four corners|Les quatre coins|Las cuatro esquinas|I quattro angoli|Alle vier Ecken
+Any past draw shifted by ±1 to ±10|Tout tirage passé décalé de ±1 à ±10|Cualquier sorteo pasado desplazado ±1 a ±10|Qualsiasi estrazione passata spostata di ±1–±10|Jede frühere Ziehung um ±1 bis ±10 verschoben
+Mirror of any past draw|Miroir de tout tirage passé|Espejo de cualquier sorteo pasado|Specchio di qualsiasi estrazione|Spiegel jeder früheren Ziehung
+Only the 10 most drawn numbers|Les 10 plus sortis|Los 10 más frecuentes|I 10 più frequenti|Die 10 häufigsten
+Only the 10 most overdue numbers|Les 10 plus en retard|Los 10 más atrasados|I 10 più ritardatari|Die 10 überfälligsten
+All past combinations (count: drawn more than once)|Toutes les combinaisons tirées (nombre : sorties plus d’une fois)|Todas las combinaciones sorteadas (cifra: salidas más de una vez)|Tutte le combinazioni estratte (conteggio: uscite più di una volta)|Alle gezogenen Kombinationen (Zahl: mehr als einmal gezogen)
+3+ with the same last digit|3+ même dernier chiffre|3+ con igual terminación|3+ stessa cifra finale|3+ gleiche Endziffer
+Reversed pair (12 and 21)|Paire inversée|Par invertido|Coppia invertita|Spiegelzahlen
+All odd or all even|Tous pairs ou impairs|Todos pares o impares|Tutti pari o dispari|Nur gerade oder ungerade
+All low or all high|Tous petits ou grands|Todos bajos o altos|Tutti bassi o alti|Nur niedrig oder hoch
+One group of ten|Une seule dizaine|Una sola decena|Una sola decina|Eine Zehnergruppe
+Well spread (each in its own group of ten)|Bien répartis|Bien repartidos|Ben distribuiti|Gut verteilt
+Contains both 7 and 13|Contient 7 et 13|Contiene 7 y 13|Contiene 7 e 13|Enthält 7 und 13
+TV sequence: 4+ of 4 8 15 16 23 42|Série télé|Secuencia de TV|Sequenza TV|TV-Zahlenfolge
+“Past” is the share of imported draws your grid would have matched.|« Passé » : part des tirages importés que votre grille aurait trouvés.|«Pasado»: parte de los sorteos importados que tu boleto habría acertado.|«Passato»: quota delle estrazioni importate che la giocata avrebbe centrato.|„Bisher“: Anteil der importierten Ziehungen, die dein Tipp getroffen hätte.
+Discarding patterns does not improve your odds: every grid is equally likely. It can lower the chance of sharing a prize.|Écarter des motifs n’améliore pas vos chances : toutes les grilles sont équiprobables. Cela peut réduire le risque de partager un gain.|Descartar patrones no mejora tus probabilidades: todos los boletos son igual de probables. Puede reducir el riesgo de compartir premio.|Escludere schemi non migliora le probabilità: tutte le giocate sono equiprobabili. Può ridurre il rischio di dividere il premio.|Muster auszuschließen erhöht die Chancen nicht: Jeder Tipp ist gleich wahrscheinlich. Es kann das Teilen eines Gewinns seltener machen.
+Counts are past draws whose main numbers fit the pattern (bonus numbers ignored). They need imported draws and are not shown for Keno or Amigo. Slip shapes use the 7-column grid above.|Nombre de tirages passés dont les numéros principaux suivent le motif (hors bonus). Nécessite des tirages importés ; non affiché pour Keno et Amigo. Formes sur la grille à 7 colonnes.|Sorteos pasados cuyos números principales siguen el patrón (sin extras). Requiere sorteos importados; no se muestra en Keno ni Amigo. Formas sobre la cuadrícula de 7 columnas.|Estrazioni passate i cui numeri principali seguono lo schema (senza extra). Servono estrazioni importate; non mostrato per Keno e Amigo. Forme sulla griglia a 7 colonne.|Frühere Ziehungen, deren Hauptzahlen zum Muster passen (ohne Zusatzzahlen). Benötigt importierte Ziehungen; nicht für Keno und Amigo. Formen im 7-spaltigen Raster.
+Grids that matched at least|Grilles ayant trouvé au moins|Boletos que acertaron al menos|Giocate con almeno|Tipps mit mindestens
+numbers more than|numéros plus de|números más de|numeri più di|Treffern, öfter als
+times|fois|veces|volte|mal
+18+. Gambling involves risks.|18+. Les jeux d’argent comportent des risques.|+18. El juego conlleva riesgos.|18+. Il gioco comporta rischi.|Ab 18. Glücksspiel birgt Risiken.
+Not affiliated with any lottery operator. Game formats checked December 2026.|Sans lien avec un opérateur. Formats vérifiés en décembre 2026.|Sin relación con ningún operador. Formatos revisados en diciembre de 2026.|Non affiliato ad alcun operatore. Formati verificati a dicembre 2026.|Mit keinem Anbieter verbunden. Stand Dezember 2026.
+Numbers played|Numéros joués|Números jugados|Numeri giocati|Gespielte Zahlen
+Game|Jeu|Juego|Gioco|Spiel
+What is known|Informations|Información|Informazioni|Bekannte Angaben
+Up to 500,000 €; minimum not confirmed|Jusqu’à 500 000 € ; minimum non confirmé|Hasta 500 000 €; mínimo sin confirmar|Fino a 500.000 €; minimo non confermato|Bis 500.000 €; Minimum unbestätigt
+About 1 in 4 to win; minimum not confirmed|Environ 1 chance sur 4 ; minimum non confirmé|Aprox. 1 de cada 4; mínimo sin confirmar|Circa 1 su 4; minimo non confermato|Etwa 1 zu 4; Minimum unbestätigt
+Some games load automatically. For other games, import a CSV from fdj.fr.|Certains jeux se chargent seuls. Pour les autres jeux, importez un CSV.|Algunos juegos se cargan solos. Para los demás, importa un CSV.|Alcuni giochi si caricano da soli. Per gli altri, importa un CSV.|Einige Spiele laden automatisch. Sonst CSV importieren.
+Share the app|Partager l’application|Compartir la app|Condividi l’app|App teilen`.split('\n').forEach(l=>{const a=l.split('|');T[a[0]]=a});
+const P=[
+[/1 in (?=\d)/g,'1 sur ','1 entre ','1 su ','1 zu '],
+[/Smallest prize: /,'Plus petit gain : ','Premio mínimo: ','Premio minimo: ','Kleinster Gewinn: '],
+[/Top prize starts at: /,'Gros lot à partir de : ','Premio mayor desde: ','Primo premio da: ','Hauptgewinn ab: '],
+[/Not fixed|Varies/,'Variable','Variable','Variabile','Variabel'],
+[/Not confirmed here/,'Non confirmé','Sin confirmar','Non confermato','Unbestätigt'],
+[/Depends on [^\n]*/,'Selon la mise et les numéros','Según apuesta y números','Dipende da puntata e numeri','Je nach Einsatz und Zahlen'],
+[/a month for (\d+) years/,'par mois pendant $1 ans','al mes durante $1 años','al mese per $1 anni','monatlich, $1 Jahre lang'],
+[/million/,'millions','millones','milioni','Mio.'],
+[/\(Chance number only\)/,'(numéro Chance seul)','(solo número Chance)','(solo numero Chance)','(nur Chance-Zahl)'],
+[/\((\d) numbers\)/,'($1 numéros)','($1 números)','($1 numeri)','($1 Zahlen)'],
+[/(\d+) numbers$/,'$1 numéros','$1 números','$1 numeri','$1 Zahlen'],
+[/One grid per draw: on average once every (.*) years \((\d+) draws a week\)\./,'Une grille par tirage : en moyenne une fois tous les $1 ans ($2 tirages par semaine).','Un boleto por sorteo: de media una vez cada $1 años ($2 sorteos por semana).','Una giocata a estrazione: in media una volta ogni $1 anni ($2 estrazioni a settimana).','Ein Tipp pro Ziehung: im Schnitt alle $1 Jahre ($2 Ziehungen pro Woche).'],
+[/^Pick (\d+) numbers from 1–(\d+)\.$/m,'Choisissez $1 numéros de 1 à $2.','Elige $1 números del 1 al $2.','Scegli $1 numeri da 1 a $2.','Wähle $1 Zahlen von 1–$2.'],
+[/^Bonus: (\d+) from 1–(\d+)\.$/m,'Bonus : $1 de 1 à $2.','Extra: $1 del 1 al $2.','Extra: $1 da 1 a $2.','Zusatz: $1 von 1–$2.'],
+[/^Numbers drawn: (\d+)\.$/m,'Numéros tirés : $1.','Números sorteados: $1.','Numeri estratti: $1.','Gezogene Zahlen: $1.'],
+[/Draw days: /,'Jours de tirage : ','Días de sorteo: ','Giorni di estrazione: ','Ziehungstage: '],
+[/Cost: /,'Prix : ','Precio: ','Costo: ','Preis: '],
+[/from (?=\d)/,'dès ','desde ','da ','ab '],
+[/per grid, per draw/,'par grille et tirage','por boleto y sorteo','a giocata per estrazione','pro Tipp und Ziehung'],
+[/per grid/,'par grille','por boleto','a giocata','pro Tipp'],
+[/per draw/,'par tirage','por sorteo','a estrazione','pro Ziehung'],
+[/ or (?=\d)/,' ou ',' o ',' o ',' oder '],
+[/Pick (\d+) numbers(, then (\d+) (\w+))?\./,'Choisissez $1 numéros. Bonus : $3 $4','Elige $1 números. Extra: $3 $4','Scegli $1 numeri. Extra: $3 $4','Wähle $1 Zahlen. Zusatz: $3 $4'],
+[/No listed pattern\./,'Aucun motif repéré.','Ningún patrón.','Nessuno schema.','Kein Muster.'],
+[/Patterns: /,'Motifs : ','Patrones: ','Schemi: ','Muster: '],
+[/Past results in (\d+) draws: /,'Résultats sur $1 tirages : ','Resultados en $1 sorteos: ','Risultati su $1 estrazioni: ','Ergebnisse aus $1 Ziehungen: '],
+[/Prize rules vary, so not every match paid\./,'Selon le jeu, tout résultat n’est pas gagnant.','No todos los aciertos tienen premio.','Non tutti i risultati vincono.','Nicht jeder Treffer gewinnt.'],
+[/Import past draws to see how often it has come up\./,'Importez des tirages pour voir sa fréquence.','Importa sorteos para ver su frecuencia.','Importa estrazioni per vederne la frequenza.','Importiere Ziehungen für die Häufigkeit.'],
+[/No draws loaded for /,'Aucun tirage chargé : ','Sin sorteos cargados: ','Nessuna estrazione caricata: ','Keine Ziehungen geladen: '],
+[/(\d+) draws loaded for /,'$1 tirages chargés : ','$1 sorteos cargados: ','$1 estrazioni caricate: ','$1 Ziehungen geladen: '],
+[/Draws updated on /,'Mis à jour le ','Actualizado el ','Aggiornato il ','Aktualisiert am '],
+[/No grid passes\. Loosen a filter\./,'Aucune grille possible. Assouplissez un filtre.','Ningún boleto pasa. Relaja un filtro.','Nessuna giocata valida. Allenta un filtro.','Kein Tipp möglich. Filter lockern.'],
+[/The past-wins filter needs imported draws\./,'Ce filtre nécessite des tirages importés.','Este filtro requiere sorteos importados.','Il filtro richiede estrazioni importate.','Dieser Filter braucht importierte Ziehungen.'],
+[/Counting…/,'Calcul…','Calculando…','Calcolo…','Berechnung…'],
+[/file\(s\) didn’t match this game’s columns\./,'fichier(s) avec des colonnes incompatibles.','archivo(s) con columnas no válidas.','file con colonne non valide.','Datei(en) mit falschen Spalten.'],
+[/Help: /,'Aide : ','Ayuda: ','Aiuto: ','Hilfe: ']];
+const DAYS={loto:[1,3,6],em:[2,5],ed:[1,4],ej:[2,5],se:[2,4,5,6],cr:[6]};
+function tr(){const L=($('country').value==='it'?3:1);document.documentElement.lang=['en','fr','es','it','de'][L];const w=document.createTreeWalker(document.body,4);let n;while(n=w.nextNode()){const e=n.en??n.nodeValue,a=T[e.trim()];n.en=e;let v=e;if(L){if(a)v=e.replace(e.trim(),a[L]);else{for(const q of P)v=v.replace(q[0],q[L]);if(n.parentNode&&n.parentNode.id==='check')for(const k in F){const t=T[F[k][0]];if(t)v=v.replace(F[k][0],t[L])}}}if(n.nodeValue!==v)n.nodeValue=v}}
+function game(x){id=x;g={...G[x]};main=[];bon=[];H=[];try{H=JSON.parse(localStorage.getItem('h_'+x))||[]}catch(e){}
+ [...$('games').children].forEach(b=>b.hidden=IT.includes(b.dataset.g)!==IT.includes(x));[...$('games').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===x));
+ $('k').value=g.k;$('k').max=g.k;$('out').textContent='';$('file').value='';setTimeout(count);setTimeout(()=>load(x));
+ $('help').textContent=IT.includes(x)?'Help: Telefono Verde 800 558822.':'Help: Joueurs Info Service, 09 74 75 13 13.';
+ $('kenoK').innerHTML=PICK[x]?'<label>Numbers played <select id="sel">'+Array.from({length:PICK[x]?PICK[x][1]-PICK[x][0]+1:0},(_,i)=>i+PICK[x][0]).map(v=>`<option${v===g.k?' selected':''}>${v}</option>`).join('')+'</select></label>':'';
+ if(PICK[x])$('sel').onchange=e=>{g.k=+e.target.value;main=[];$('k').value=g.k;draw();count()};draw()}
+async function load(x){const f={loto:'loto',sl:'loto',gl:'loto',em:'em',ed:'ed',se:'se',md:'md',ej:'ej',lo:'lo',tl:'tl'}[x];if(!f)return;
+ try{const d=await(await fetch('data/'+f+'.json',{cache:'no-cache'})).json(),m=await(await fetch('data/meta.json',{cache:'no-cache'})).json();
+ if(id!==x||!d.length)return;H=d;draw();count();$('hinfo').textContent+=' Draws updated on '+m[f]+'.'}catch(e){}}
+function rand(N,k){const s=new Set;while(s.size<k)s.add(1+Math.random()*N|0);return[...s].sort((a,b)=>a-b)}
+function mk(){const on=Object.keys(F).filter(f=>$(f).checked).map(f=>F[f][1]),hist=$('hist').checked,K=+$('k').value,X=+$('x').value,cx=CX,draws=H;
+ return a=>{for(const f of on)if(f(a,cx))return false;if(hist){let c=0;for(const d of draws){let h=0;for(const v of d.m)if(a.includes(v))h++;if(h>=K&&++c>X)return false}}return true}}
+const ok=a=>mk()(a);
+let timer;
+function count(){clearTimeout(timer);$('gone').textContent=$('left').textContent='Counting…';timer=setTimeout(()=>{
+ const test=mk(),N=g.N,k=g.k,tot=C(N,k),any=$('hist').checked&&H.length||Object.keys(F).some(f=>$(f).checked),exact=!any||tot<=5e6&&!($('hist').checked&&H.length);let pass=0;
+ if(!any)pass=tot;else if(exact){const a=Array.from({length:k},(_,i)=>i+1);for(;;){if(test(a))pass++;let i=k-1;while(i>=0&&a[i]===N-k+i+1)i--;if(i<0)break;a[i]++;for(let j=i+1;j<k;j++)a[j]=a[j-1]+1}}
+ else{for(let i=0;i<20000;i++)if(test(rand(N,k)))pass++;pass=tot*pass/20000}
+ const m=g.B?C(g.B,g.b):1,f=v=>(exact?'':'≈ ')+Math.round(v*m).toLocaleString('en');
+ $('gone').textContent=f(tot-pass);$('left').textContent=f(pass)},200)}
+const note=()=>$('hist').checked&&!H.length?'The past-wins filter needs imported draws. ':'';
+$('gen').onclick=()=>{const r=[];for(let i=0;i<5000&&r.length<5;i++){const a=rand(g.N,g.k);if(ok(a))r.push(a.join(' ')+(g.B?'  +  '+rand(g.B,g.b).join(' '):''))}
+ $('out').style.whiteSpace='pre-line';$('out').textContent=note()+(r.length?r.join('\n'):'No grid passes. Loosen a filter.')};
+$('clear').onclick=()=>{main.length=0;bon.length=0;draw()};
+$('file').onchange=async e=>{const seen=new Map(H.map(d=>[d.id,d]));let bad=0;
+ for(const f of e.target.files){const L=(await f.text()).trim().split(/\r?\n/),sep=L[0].includes(';')?';':',',h=L[0].toLowerCase().split(sep).map(s=>s.trim().replace(/"/g,''));
+ const col=re=>h.map((n,i)=>re.test(n)?i:-1).filter(i=>i>=0),m=col(/^(boule_?|n|numero_?)\d+$/),b=col(/^(numero_chance|etoile_\d|numero_dream|jolly|numerone|euro_?\d)$/),dt=col(/date|annee_numero/);
+ if(m.length!==g.d){bad++;continue}
+ for(const l of L.slice(1)){const c=l.split(sep),d={m:m.map(i=>+c[i]),b:b.map(i=>+c[i])};if(d.m.some(v=>!(v>=1&&v<=g.N))||(g.B&&d.b.some(v=>!(v>=1&&v<=g.B))))continue;
+ d.id=dt.map(i=>c[i]).join()+d.m;seen.set(d.id,d)}}
+ H=[...seen.values()];let saved=true;try{localStorage.setItem('h_'+id,JSON.stringify(H))}catch(x){saved=false}
+ draw();count();if(bad)$('hinfo').textContent+=' '+bad+' file(s) didn’t match this game’s columns.';if(!saved)$('hinfo').textContent+=' Too large to save; re-import next time.'};
+for(const x in G){const b=document.createElement('button');const t=document.createElement('span');t.textContent=G[x].k+'/'+G[x].N;t.style.cssText='display:inline-block;margin-right:6px;padding:1px 5px;border-radius:9px;color:#fff;font-size:12px;font-weight:700;background:'+{loto:'#475569',sl:'#7c3aed',se:'#166534',md:'#854d0e',ej:'#9f1239',vc:'#155e75',wl:'#5b21b6',lo:'#334155',tl:'#9a3412',sv:'#065f46',sw:'#1e40af',gl:'#9d174d',em:'#0f766e',ed:'#9a3412',keno:'#3f6212',cr:'#1d4ed8',am:'#86198f'}[x];b.append(t,G[x].n);b.dataset.g=x;b.onclick=()=>game(x);$('games').append(b)}
+$('filters').innerHTML=Object.entries(F).map(([k,f])=>`<tr><td><label><input type="checkbox" id="${k}"> ${f[0]}</label></td><td id="c_${k}">–</td></tr>`).join('');
+$('all').onchange=e=>{for(const k in F)$(k).checked=e.target.checked;count()};
+$('filters').onchange=()=>{$('all').checked=Object.keys(F).every(k=>$(k).checked);count()};
+for(const i of ['hist','k','x'])$(i).onchange=count;
+new MutationObserver(tr).observe(document.body,{childList:true,subtree:true});$('country').onchange=e=>{game(e.target.value==='it'?'se':'loto');tr()};
+game('loto');tr();
+
+if(typeof QRCode!=='undefined')new QRCode($('qr'),{text:location.href.split('#')[0],width:160,height:160});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
