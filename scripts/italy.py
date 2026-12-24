@@ -3,8 +3,10 @@ import csv, datetime, io, json, pathlib, re, struct, sys, zipfile
 from update import get
 
 ZIP = 'https://www.lottoscientifico.com/archivio/{}.zip'
+LOTTO_PRIMARY = 'https://www.brightstarlottery.it/STORICO_ESTRAZIONI_LOTTO/storico.zip'
 CSV = 'https://estrazioni.it/index.php?p=download&tipo={}&formato=csv'
 CSV_GAMES = {'se': ('superenalotto', 6, 90), 'md': ('millionday', 5, 55), 'ej': ('eurojackpot', 5, 50)}
+LOTTO_WHEELS = ('BA', 'CA', 'FI', 'GE', 'MI', 'NA', 'PA', 'RM', 'TO', 'VE', 'NZ')
 
 def date(v):
     v = v.strip()
@@ -18,17 +20,28 @@ def row(d, m, b=(), tag=''):
     return {'id': f'{d} {tag}' + ','.join(map(str, m)), 'm': list(m), 'b': list(b)}
 
 def dbf(raw):
+    if len(raw) < 32:
+        raise ValueError('invalid DBF header')
     n, head, size = struct.unpack('<IHH', raw[4:12])
     fields, p = [], 32
     while raw[p] != 13:
+        if p + 32 > len(raw):
+            raise ValueError('truncated DBF field descriptor')
         fields.append((raw[p:p+11].split(b'\0')[0].decode(), chr(raw[p+11]), raw[p+16]))
         p += 32
     print(' fields:', [f[0] for f in fields])
     for i in range(n):
         o, out = head + i * size + 1, []
+        if o > len(raw):
+            break
+        if raw[o - 1] == 42:
+            continue
         for name, kind, length in fields:
             cell = raw[o:o+length]
-            text = str(struct.unpack('<i', cell)[0]) if kind == 'I' and length == 4 else cell.decode('latin-1').strip(' \0')
+            if kind == 'I' and length == 4 and len(cell) == 4:
+                text = str(struct.unpack('<i', cell)[0])
+            else:
+                text = cell.decode('latin-1').strip(' \0')
             out.append((name, kind, text))
             o += length
         yield out
@@ -47,8 +60,13 @@ def from_dbf(name, count):
     return sorted(rows, key=lambda x: x[0][6:] + x[0][3:5] + x[0][:2])
 
 def lotto():
+    try:
+        draws = from_lotto_primary()
+    except Exception as e:
+        print(' lotto primary failed:', e)
+        draws = from_dbf('lotto', 55)
     out = []
-    for d, nums in from_dbf('lotto', 55)[-300:]:
+    for d, nums in draws[-300:]:
         for w in range(11):
             m = nums[w*5:w*5+5]
             if all(1 <= v <= 90 for v in m):
@@ -57,6 +75,32 @@ def lotto():
 
 def ten():
     return [row(d, m) for d, m in from_dbf('10elotto', 20)[-3000:] if all(1 <= v <= 90 for v in m)]
+
+def from_lotto_primary():
+    z = zipfile.ZipFile(io.BytesIO(get(LOTTO_PRIMARY)))
+    member = next(f for f in z.namelist() if f.lower().endswith('.txt'))
+    text = z.read(member).decode('ascii', 'strict')
+    draws = {}
+    for line in text.splitlines():
+        fields = line.strip().split('\t')
+        if len(fields) != 7:
+            continue
+        d = date(fields[0].replace('/', '-'))
+        wheel = fields[1].upper()
+        if d is None or wheel not in LOTTO_WHEELS:
+            continue
+        try:
+            numbers = [int(v) for v in fields[2:]]
+        except ValueError:
+            continue
+        if len(numbers) == 5 and all(1 <= v <= 90 for v in numbers):
+            draws.setdefault(d, {})[wheel] = numbers
+    rows = [
+        (d, sum((draws[d].get(w, []) for w in LOTTO_WHEELS), []))
+        for d in draws
+        if all(w in draws[d] for w in LOTTO_WHEELS)
+    ]
+    return sorted(rows, key=lambda x: x[0][6:] + x[0][3:5] + x[0][:2])
 
 def from_csv(tipo, k, top):
     text = get(CSV.format(tipo)).decode('utf-8-sig', 'ignore')
