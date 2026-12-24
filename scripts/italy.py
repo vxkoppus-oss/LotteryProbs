@@ -28,7 +28,10 @@ def dbf(raw):
         o, out = head + i * size + 1, []
         for name, kind, length in fields:
             cell = raw[o:o+length]
-            text = str(struct.unpack('<i', cell)[0]) if kind == 'I' and length == 4 else cell.decode('latin-1').strip(' \0')
+            if kind == 'I' and length == 4:
+                text = str(struct.unpack('<i', cell)[0])
+            else:
+                text = cell.decode('latin-1').strip(' \0')
             out.append((name, kind, text))
             o += length
         yield out
@@ -36,9 +39,7 @@ def dbf(raw):
 def from_dbf(name, count):
     z = zipfile.ZipFile(io.BytesIO(get(ZIP.format(name))))
     rows = []
-    for i, r in enumerate(dbf(z.read(next(f for f in z.namelist() if f.lower().endswith('.dbf'))))):
-        if i == 0:
-            print(' first record:', r)
+    for r in dbf(z.read(next(f for f in z.namelist() if f.lower().endswith('.dbf')))):
         d = next((date(v) for _, _, v in r if date(v)), None)
         nums = [int(float(v or 0)) for _, kind, v in r
                 if kind in 'NFIC' and not date(v) and re.fullmatch(r'(\d{1,3}(\.0*)?)?', v)]
