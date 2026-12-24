@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="color-scheme" content="light dark"><meta name="mobile-web-app-capable" content="yes">
 <style>
 :root{--bg:#f4f5fb;--card:#fff;--ink:#151a33;--mute:#666d8a;--line:#e3e6f2;--mark:#e11d48;--soft:#eef0f9;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b0e1a;--card:#151a2e;--ink:#eef0fa;--mute:#9aa1c0;--line:#272e4a;--mark:#fb5f7e;--soft:#20263f;color-scheme:dark}}
@@ -12,7 +13,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:520px;margin:auto;padding:16px}h1{font-size:28px;font-weight:800;letter-spacing:-.02em}h2{font-size:17px;font-weight:700;margin:0 0 12px}
 section{background:var(--card);border-radius:22px;padding:18px;margin:14px 0;overflow-x:auto;box-shadow:0 1px 2px #0000000d,0 8px 24px #1018400f}
-section:first-of-type{background:linear-gradient(135deg,#2b3358,#3d4670);color:#fff}section:first-of-type .m,section:first-of-type .big{color:#fff}
+section:first-of-type{background-color:#323a63;color:#fff}section:first-of-type .m,section:first-of-type .big{color:#fff}
 nav{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}nav button{flex:none;white-space:nowrap}
 button,select,input{font:inherit;color:var(--ink);background:var(--soft);border:0;border-radius:12px;padding:9px 14px}
 button{font-weight:600;cursor:pointer}button:active{transform:scale(.96)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
@@ -23,8 +24,12 @@ nav button{border-radius:999px;background:var(--card);box-shadow:0 1px 3px #0000
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:9px 4px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}td:first-child,th:first-child{text-align:left}
 label{display:block;margin:9px 0}td label{margin:0}input[type=checkbox]{width:20px;height:20px;vertical-align:-4px;margin-right:6px;accent-color:var(--mark)}
 small,.m{color:var(--mute)}.big{font-size:36px;font-weight:800;letter-spacing:-.03em;line-height:1.2;color:var(--mark)}input[type=number]{width:70px}input[type=file]{max-width:100%}
+section:first-of-type div,section:first-of-type p{color:#fff;-webkit-text-fill-color:#fff}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}button,input,select{max-width:100%;touch-action:manipulation}
+.grid button{min-width:0;min-height:36px}@supports not (aspect-ratio:1){.grid button{height:40px}}
+#odds{font-size:13px}#odds td,#odds th{padding:8px 2px;letter-spacing:0;overflow-wrap:anywhere}
 </style></head><body><main>
-<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 10px"><h1 style="margin:0">Lottery odds</h1><select id="country" aria-label="Pays / Paese" style="margin-left:auto;font-size:24px;flex:none"><option value="fr">🇫🇷</option><option value="it">🇮🇹</option></select></div><nav id="games"></nav>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 10px"><h1 style="margin:0">Lottery odds</h1><select id="country" aria-label="Pays / Paese" style="margin-left:auto;font-size:24px;flex:none"><option value="fr">🇫🇷 FR</option><option value="it">🇮🇹 IT</option></select></div><nav id="games"></nav>
 <section><div class="m">Chance of the top prize, one grid</div><div class="big" id="jack"></div><div id="wait" class="m"></div><p id="min" style="white-space:pre-line"></p><div aria-live="off" style="background:#ffffff1a;border-radius:14px;padding:12px;min-height:84px"><div id="funt" style="font-weight:600"></div></div></section>
 <section><h2>Rules</h2><p id="rules" style="white-space:pre-line;margin:0"></p></section>
 <section><h2>Odds and incidence</h2><div id="kenoK"></div><table id="odds"></table><small>“Past” is the share of imported draws your grid would have matched.</small></section>
@@ -36,7 +41,7 @@ small,.m{color:var(--mute)}.big{font-size:36px;font-weight:800;letter-spacing:-.
 <label><input type="checkbox" id="hist"> Grids that matched at least <input type="number" id="k" min="1"> numbers more than <input type="number" id="x" min="0" value="0"> times</label>
 <button id="gen">Generate 5 grids</button><p id="out" aria-live="polite"></p>
 <small>Discarding patterns does not improve your odds: every grid is equally likely. It can lower the chance of sharing a prize.</small></section>
-<section><h2>Past draws</h2><p>Some games load automatically. For other games, import a CSV from fdj.fr.</p><input type="file" id="file" accept=".csv,text/csv" multiple><p id="hinfo"></p><table id="freq"></table></section>
+<section><h2>Past draws</h2><p>Some games load automatically. For other games, import a CSV from fdj.fr.</p><input type="file" id="file" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel" multiple><p id="hinfo"></p><table id="freq"></table></section>
 <small>18+. Gambling involves risks. <span id="help"></span> Not affiliated with any lottery operator. Game formats checked December 2026.</small>
 <footer style="text-align:center;margin:20px 0 8px"><h2>Share the app</h2><div id="qr" role="img" aria-label="QR code" style="display:inline-block;background:#fff;padding:12px;border-radius:16px;line-height:0"></div></footer>
 </main>
@@ -278,7 +283,7 @@ const P=[
 [/file\(s\) didn’t match this game’s columns\./,'fichier(s) avec des colonnes incompatibles.','archivo(s) con columnas no válidas.','file con colonne non valide.','Datei(en) mit falschen Spalten.'],
 [/Help: /,'Aide : ','Ayuda: ','Aiuto: ','Hilfe: ']];
 const DAYS={loto:[1,3,6],em:[2,5],ed:[1,4],ej:[2,5],se:[2,4,5,6],cr:[6]};
-function tr(){const L=($('country').value==='it'?3:1);document.documentElement.lang=['en','fr','es','it','de'][L];const w=document.createTreeWalker(document.body,4);let n;while(n=w.nextNode()){const e=n.en??n.nodeValue,a=T[e.trim()];n.en=e;let v=e;if(L){if(a)v=e.replace(e.trim(),a[L]);else{for(const q of P)v=v.replace(q[0],q[L]);if(n.parentNode&&n.parentNode.id==='check')for(const k in F){const t=T[F[k][0]];if(t)v=v.replace(F[k][0],t[L])}}}if(n.nodeValue!==v)n.nodeValue=v}}
+function tr(){const L=($('country').value==='it'?3:1);document.documentElement.lang=['en','fr','es','it','de'][L];const w=document.createTreeWalker(document.body,4);let n;while(n=w.nextNode()){const e=n.en!==undefined?n.en:n.nodeValue,a=T[e.trim()];n.en=e;let v=e;if(L){if(a)v=e.replace(e.trim(),a[L]);else{for(const q of P)v=v.replace(q[0],q[L]);if(n.parentNode&&n.parentNode.id==='check')for(const k in F){const t=T[F[k][0]];if(t)v=v.replace(F[k][0],t[L])}}}if(n.nodeValue!==v)n.nodeValue=v}}
 function game(x){id=x;g={...G[x]};main=[];bon=[];H=[];try{H=JSON.parse(localStorage.getItem('h_'+x))||[]}catch(e){}
  [...$('games').children].forEach(b=>b.hidden=IT.includes(b.dataset.g)!==IT.includes(x));[...$('games').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===x));
  $('k').value=g.k;$('k').max=g.k;$('out').textContent='';$('file').value='';setTimeout(count);setTimeout(()=>load(x));
@@ -304,7 +309,7 @@ $('gen').onclick=()=>{const r=[];for(let i=0;i<5000&&r.length<5;i++){const a=ran
  $('out').style.whiteSpace='pre-line';$('out').textContent=note()+(r.length?r.join('\n'):'No grid passes. Loosen a filter.')};
 $('clear').onclick=()=>{main.length=0;bon.length=0;draw()};
 $('file').onchange=async e=>{const seen=new Map(H.map(d=>[d.id,d]));let bad=0;
- for(const f of e.target.files){const L=(await f.text()).trim().split(/\r?\n/),sep=L[0].includes(';')?';':',',h=L[0].toLowerCase().split(sep).map(s=>s.trim().replace(/"/g,''));
+ for(const f of e.target.files){const L=(await (f.text?f.text():new Response(f).text())).trim().split(/\r?\n/),sep=L[0].includes(';')?';':',',h=L[0].toLowerCase().split(sep).map(s=>s.trim().replace(/"/g,''));
  const col=re=>h.map((n,i)=>re.test(n)?i:-1).filter(i=>i>=0),m=col(/^(boule_?|n|numero_?)\d+$/),b=col(/^(numero_chance|etoile_\d|numero_dream|jolly|numerone|euro_?\d)$/),dt=col(/date|annee_numero/);
  if(m.length!==g.d){bad++;continue}
  for(const l of L.slice(1)){const c=l.split(sep),d={m:m.map(i=>+c[i]),b:b.map(i=>+c[i])};if(d.m.some(v=>!(v>=1&&v<=g.N))||(g.B&&d.b.some(v=>!(v>=1&&v<=g.B))))continue;
@@ -320,5 +325,5 @@ new MutationObserver(tr).observe(document.body,{childList:true,subtree:true});$(
 game('loto');tr();
 
 if(typeof QRCode!=='undefined')new QRCode($('qr'),{text:location.href.split('#')[0],width:160,height:160});
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
